@@ -117,7 +117,7 @@ This is your private bot that receives PDFs. Only you (and anyone you give the b
    (If taken, try `mycitations123_bot` or similar)
 6. BotFather will reply with a message containing your **bot token**. It looks like this:
    ```
-   7197907660:AAGVCZiYSWQEyMOjZhlQ_1DzADwcdYFl8SU
+   <YOUR_TELEGRAM_BOT_TOKEN>
    ```
 7. **Copy this token.** You'll need it in the next step.
 
@@ -174,7 +174,7 @@ Gemini is Google's AI. It's more accurate but sends your PDF text to Google's se
    ```
    After editing it should look like:
    ```
-   TELEGRAM_BOT_TOKEN=7197907660:AAGVCZiYSWQEyMOjZhlQ_1DzADwcdYFl8SU
+   TELEGRAM_BOT_TOKEN=<YOUR_TELEGRAM_BOT_TOKEN>
    ```
 
 5. **If using Ollama** (free, local), make sure these lines say:
