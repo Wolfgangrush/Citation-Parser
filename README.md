@@ -6,7 +6,7 @@
 
 Visit the live site: [wolfgangrush.github.io](https://wolfgangrush.github.io)
 
-![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)
+![License: Apache-2.0](https://img.shields.io/badge/License-Apache--2.0-green.svg)
 ![Local-first](https://img.shields.io/badge/local--first-yes-blue.svg)
 ![Built for lawyers](https://img.shields.io/badge/built%20for-lawyers-1f6feb.svg)
 ![Lawtech](https://img.shields.io/badge/lawtech-open%20source-purple.svg)
@@ -43,11 +43,11 @@ The system will now run 24/7. Send PDFs to your Telegram bot anytime from court!
   - **High Court Orders**: Raw orders with `CORAM:`, `DATE:`, neutral citations
   - **Supreme Court Orders**: `2026 INSC 244` neutral citation format
   - **SCC Reporter**: `(2024) 10 SCC 456` or `2024 SCC OnLine SC 1234`
-  - **Manupatra**: `Manu/SC/2024/123`, `Manu/PH/2024/456` (Delhi HC)
+  - **Manupatra**: `Manu/SC/2024/123`, `Manu/DE/2024/456` (Delhi HC), `Manu/PH/2024/456` (Punjab & Haryana HC)
   - **Indian Kanoon**: `2024:SC:567`, `2024:BOM-NAG:123-DB` with URLs
 - Detects near-duplicates using citation name, filename, court, year, judgment date, and case number.
-- Stores structured records in local SQLite.
-- Deletes PDFs after successful processing by default.
+- Stores structured records in local SQLite (unencrypted; retains up to 100,000 characters of extracted `pdf_text` for search even when original PDFs are deleted).
+- Deletes original PDF files after successful processing by default.
 - Provides dashboard search, upload, view, edit, delete, and Google Docs export.
 - Imports local bare Acts into SQLite and opens section text from clickable dashboard provision chips.
 
@@ -127,6 +127,8 @@ Put bare Act PDFs in the local `Bare Acts ` folder and import them:
 
 The importer stores parsed section text in SQLite under `legal_provisions`. Dashboard section chips such as `IPC §409` and `CrPC §482` are clickable and open a small local popup. The local LLM is not used for this lookup.
 
+> **Bare Act Sources:** Bare Act PDFs in `Bare Acts ` are intended to be official Gazette / India Code statutory texts (public statutory enactments of India). Verify each file against official India Code / Gazette publications before redistributing, and do not add copyrighted third-party commentaries.
+
 ## Google Docs Export
 
 1. Create an OAuth desktop client in Google Cloud.
@@ -156,8 +158,10 @@ AI_PROVIDER=ollama
 OLLAMA_BASE_URL=http://localhost:11434
 OLLAMA_MODEL=llama3.2
 OLLAMA_NUM_CTX=32768
-AI_MAX_CHARS=60000
+AI_MAX_CHARS=350000
 HIGH_COURT_ORDER_USE_AI=false
+FAST_PARSE_FORMATS=
+FORCE_AI_PARSE=false
 ```
 
 Run Ollama separately:
@@ -220,6 +224,8 @@ This requires a working local Codex CLI setup and is mainly useful as a fallback
 - `key_quotes`
 - `judges`
 - `date_judgment`
+
+User-editable dashboard fields (not extracted by AI):
 - `tags`
 - `notes`
 
@@ -262,6 +268,13 @@ crontab -e
 ## Notes
 
 - **Port**: Now uses `5757` to avoid conflicts with other services
-- PDFs are deleted after successful ingestion by default. Set `DELETE_PDF_AFTER_PROCESSING=false` to keep them.
+- Original PDF files are deleted after successful ingestion by default (`DELETE_PDF_AFTER_PROCESSING=true`), though up to `100,000` characters of extracted `pdf_text` remain in unencrypted local SQLite (`instance/citations.db`) for search. Set `DELETE_PDF_AFTER_PROCESSING=false` to keep the PDF files as well.
 - Scanned PDFs are not supported in this MVP because you said your PDFs are text-based.
-- The app binds to `127.0.0.1:5757` for localhost-only use. For network access, set `BACKEND_HOST=0.0.0.0` in `.env`.
+- The app binds to `127.0.0.1:5757` for localhost-only use and requires the API/dashboard auth token (`API_AUTH_TOKEN` or `instance/.api_token`). For network access, set `BACKEND_HOST=0.0.0.0` in `.env` and configure `ALLOWED_ORIGINS` as needed.
+
+## Privacy & Data Flow
+
+- **Telegram transport**: Forwarding PDFs through the Telegram bot sends those files through Telegram's cloud servers. Configure `ALLOWED_TELEGRAM_USER_IDS` in `.env` so only authorized Telegram users can interact with your bot. To avoid Telegram completely, upload PDFs directly from the local browser dashboard.
+- **AI providers**: `AI_PROVIDER=ollama` and `AI_PROVIDER=local_http` process text locally. `AI_PROVIDER=gemini` and `AI_PROVIDER=codex_cli` send up to `AI_MAX_CHARS` (default `350,000` characters) of unredacted PDF text to external AI services, which see real names, numbers, and case figures in the document.
+- **Google Docs export**: Exporting via the dashboard, `/export_google`, or `AUTO_EXPORT_GOOGLE_DOCS=true` uploads citation metadata to your Google Docs account.
+- **Confidentiality**: Remove or mask client-identifying details before loading documents if confidentiality requires it (for example, manually using a separate pseudonymisation tool prior to upload).

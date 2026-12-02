@@ -8,7 +8,7 @@ cd "$SCRIPT_DIR"
 BACKEND_URL="${SCCPARSER_URL:-http://localhost:5757}"
 
 # Check if backend is responding
-if curl -sSf "$BACKEND_URL/api/stats" > /dev/null 2>&1; then
+if curl -sSf "$BACKEND_URL/api/health" > /dev/null 2>&1; then
     echo "✓ Backend is healthy"
     exit 0
 else

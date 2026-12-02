@@ -1,4 +1,4 @@
-#!/usr/bin/env zsh
+#!/usr/bin/env bash
 # SCC Parser Control Script
 # Usage: sccparser [start|stop|restart|status|logs]
 
@@ -70,12 +70,12 @@ wait_for_backend() {
     log_info "Waiting for backend to be ready..."
 
     while [ $waited -lt $max_wait ]; do
-        if curl -sSf "${BACKEND_URL}/api/stats" >/dev/null 2>&1; then
+        if curl -sSf "${BACKEND_URL}/api/health" >/dev/null 2>&1; then
             log_success "Backend is ready!"
             return 0
         fi
         sleep 1
-        ((waited++))
+        waited=$((waited + 1))
         echo -n "."
     done
     echo ""
@@ -175,7 +175,7 @@ stop_all() {
         kill $(cat "$BOT_PID_FILE") 2>/dev/null || true
         rm -f "$BOT_PID_FILE"
         log_success "Bot stopped"
-        ((stopped++))
+        stopped=$((stopped + 1))
     fi
 
     if is_running "$BACKEND_PID_FILE"; then
@@ -183,7 +183,7 @@ stop_all() {
         kill $(cat "$BACKEND_PID_FILE") 2>/dev/null || true
         rm -f "$BACKEND_PID_FILE"
         log_success "Backend stopped"
-        ((stopped++))
+        stopped=$((stopped + 1))
     fi
 
     if [ $stopped -eq 0 ]; then

@@ -71,6 +71,8 @@ When you find a good citation on Manupatra, SCC Online, or LawFinder:
 - Copy relevant headnotes
 - **Time spent: 5 minutes**
 
+> **Note for post-1-July-2024 criminal matters:** For offences and proceedings governed by India's new criminal laws in force from 1 July 2024, refer to the corresponding provisions of the **Bharatiya Nagarik Suraksha Sanhita, 2023 (BNSS)** (replacing the CrPC, 1973), alongside the **Bharatiya Nyaya Sanhita, 2023 (BNS)** (replacing the IPC, 1860) and the **Bharatiya Sakshya Adhiniyam, 2023 (BSA)** (replacing the Indian Evidence Act, 1872). SCC Parser recognizes and normalizes references to both the legacy codes and BNS/BNSS/BSA.
+
 ---
 
 ## What Gets Extracted
@@ -205,13 +207,13 @@ Let's calculate for a typical lawyer:
 
 ---
 
-## Privacy First
+## Privacy and Data Handling
 
-- All data stays on YOUR computer
-- No cloud uploads
-- No one else can access your research
-- Works without internet (after setup)
-- Your citations are your competitive advantage
+- **Local SQLite database**: Citations and up to `100,000` characters of extracted `pdf_text` are saved in an unencrypted SQLite database (`instance/citations.db`) on your machine, even when `DELETE_PDF_AFTER_PROCESSING=true` removes the original PDF file.
+- **Telegram bot transport**: PDFs forwarded via Telegram travel through Telegram's cloud servers. Set `ALLOWED_TELEGRAM_USER_IDS` in `.env` so only authorized Telegram accounts can use the bot, or upload PDFs directly in the local browser dashboard to avoid Telegram.
+- **AI parsing**: Ollama (`AI_PROVIDER=ollama`) runs locally on your machine and works offline after downloading the model. Cloud AI options (`AI_PROVIDER=gemini` or `codex_cli`) send up to `350,000` characters of unredacted PDF text — including real names, numbers, and case figures — to external AI servers.
+- **Google Docs export**: Optional; when you click Export (or enable `AUTO_EXPORT_GOOGLE_DOCS=true`), citation summaries are uploaded to your Google Docs account.
+- **Local access & confidentiality**: The dashboard binds to `127.0.0.1` by default (unless `BACKEND_HOST` is changed) and requires your API auth token (`API_AUTH_TOKEN` or `instance/.api_token`). Remove or mask client identifiers before loading documents if confidentiality requires it (for example, manually using a separate pseudonymisation tool prior to upload).
 
 ---
 

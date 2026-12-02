@@ -1,4 +1,4 @@
-#!/usr/bin/env zsh
+#!/usr/bin/env bash
 # Quick start - runs ./sccparser start
 
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"

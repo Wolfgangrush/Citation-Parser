@@ -4,9 +4,16 @@ from pathlib import Path
 from backend import app, import_bare_acts_folder, init_db
 
 
+def default_bare_acts_folder() -> str:
+    base = Path(__file__).resolve().parent
+    if (base / "Bare Acts").exists():
+        return "Bare Acts"
+    return "Bare Acts "
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description="Import bare Act PDF sections into the local provision database.")
-    parser.add_argument("folder", nargs="?", default="Bare Acts ", help="Folder containing bare Act PDFs.")
+    parser.add_argument("folder", nargs="?", default=default_bare_acts_folder(), help="Folder containing bare Act PDFs.")
     args = parser.parse_args()
 
     folder = Path(args.folder)

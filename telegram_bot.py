@@ -16,7 +16,55 @@ PDF_STORAGE.mkdir(parents=True, exist_ok=True)
 MAX_FILE_SIZE = 50 * 1024 * 1024
 
 
+def parse_allowed_user_ids(raw: str | None) -> set[int]:
+    ids: set[int] = set()
+    for item in (raw or "").split(","):
+        cleaned = item.strip()
+        if not cleaned:
+            continue
+        try:
+            ids.add(int(cleaned))
+        except ValueError:
+            continue
+    return ids
+
+
+def get_backend_headers() -> dict[str, str]:
+    token = os.getenv("API_AUTH_TOKEN", "").strip()
+    if not token:
+        db_path = Path(os.getenv("DATABASE_PATH", "./instance/citations.db"))
+        token_file = db_path.parent / ".api_token"
+        if token_file.exists():
+            token = token_file.read_text(encoding="utf-8").strip()
+    return {"Authorization": f"Bearer {token}"} if token else {}
+
+
+async def is_authorized(update: Update) -> bool:
+    allowed_ids = parse_allowed_user_ids(os.getenv("ALLOWED_TELEGRAM_USER_IDS"))
+    user = update.effective_user
+    if not allowed_ids or user is None or user.id not in allowed_ids:
+        if update.message:
+            await update.message.reply_text(
+                "Unauthorized. Configure ALLOWED_TELEGRAM_USER_IDS with your Telegram user ID."
+            )
+        return False
+    return True
+
+
+def _upload_pdf(path: Path, filename: str) -> requests.Response:
+    with path.open("rb") as handle:
+        return requests.post(
+            f"{BACKEND_URL}/api/upload",
+            files={"pdf": (filename, handle, "application/pdf")},
+            data={"filename": filename},
+            headers=get_backend_headers(),
+            timeout=900,
+        )
+
+
 async def start(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+    if not await is_authorized(update):
+        return
     await update.message.reply_text(
         "Legal Citation Manager\n\n"
         "Send a text-based court judgment PDF. I will extract metadata, save it locally, "
@@ -29,8 +77,15 @@ async def start(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
 
 
 async def stats(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+    if not await is_authorized(update):
+        return
     try:
-        response = requests.get(f"{BACKEND_URL}/api/stats", timeout=20)
+        response = await asyncio.to_thread(
+            requests.get,
+            f"{BACKEND_URL}/api/stats",
+            headers=get_backend_headers(),
+            timeout=20,
+        )
         response.raise_for_status()
         data = response.json()
         await update.message.reply_text(
@@ -47,9 +102,16 @@ async def stats(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
 
 
 async def export_google(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+    if not await is_authorized(update):
+        return
     await update.message.reply_text("Starting Google Docs export...")
     try:
-        response = requests.post(f"{BACKEND_URL}/api/export/google", timeout=240)
+        response = await asyncio.to_thread(
+            requests.post,
+            f"{BACKEND_URL}/api/export/google",
+            headers=get_backend_headers(),
+            timeout=240,
+        )
         data = response.json()
         if response.ok:
             await update.message.reply_text(
@@ -66,6 +128,8 @@ async def export_google(update: Update, context: ContextTypes.DEFAULT_TYPE) -> N
 
 
 async def handle_pdf(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+    if not await is_authorized(update):
+        return
     document = update.message.document
     if not document:
         await update.message.reply_text("Please send a PDF file.")
@@ -86,13 +150,7 @@ async def handle_pdf(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None
         telegram_file = await context.bot.get_file(document.file_id)
         await telegram_file.download_to_drive(str(temp_path))
 
-        with temp_path.open("rb") as handle:
-            response = requests.post(
-                f"{BACKEND_URL}/api/upload",
-                files={"pdf": (document.file_name, handle, "application/pdf")},
-                data={"filename": document.file_name},
-                timeout=900,
-            )
+        response = await asyncio.to_thread(_upload_pdf, temp_path, document.file_name)
 
         data = response.json()
         if response.status_code == 201:
@@ -137,6 +195,9 @@ def main() -> None:
     application.add_handler(CommandHandler("stats", stats))
     application.add_handler(CommandHandler("export_google", export_google))
     application.add_handler(MessageHandler(filters.Document.PDF, handle_pdf))
+
+    if not parse_allowed_user_ids(os.getenv("ALLOWED_TELEGRAM_USER_IDS")):
+        print("Warning: ALLOWED_TELEGRAM_USER_IDS is empty; all Telegram requests will be rejected.")
 
     print("Telegram bot listening for PDFs.")
     application.run_polling(allowed_updates=Update.ALL_TYPES)

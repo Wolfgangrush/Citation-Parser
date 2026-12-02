@@ -14,7 +14,7 @@ A system that runs on your personal computer (Mac, Windows, or Linux) and does t
 4. Everything becomes searchable in your browser at `http://localhost:5757`
 5. Next time you need that citation, you search your library instead of Manupatra
 
-**All data stays on your machine. Nothing is uploaded to any cloud.**
+**Storage is local (an unencrypted SQLite database on your machine), while network/cloud exposure depends on which features you use:** PDFs sent to the Telegram bot travel through Telegram's cloud servers, optional Google Docs export uploads citation summaries to Google Docs, and cloud AI options (Gemini or Codex CLI) send extracted PDF text — including real names, numbers, and figures — to external AI services. To keep PDFs off external servers, upload via the local browser dashboard and use Ollama.
 
 ---
 
@@ -23,7 +23,7 @@ A system that runs on your personal computer (Mac, Windows, or Linux) and does t
 You need:
 
 - A Mac, Windows PC, or Linux machine that stays on (or can be turned on when needed)
-- An internet connection (only needed for initial setup and Telegram)
+- An internet connection (needed for initial setup, Telegram bot traffic, optional Google Docs export, and cloud AI providers if selected; Ollama works offline once the model is downloaded)
 - A Telegram account (free, download from App Store or Play Store)
 - About 30 minutes of time
 
@@ -79,26 +79,26 @@ If you have Git installed:
    ```
 3. Download:
    ```
-   git clone https://github.com/Wolfgangrush/Citation-Parcer.git
-   cd Citation-Parcer
+   git clone https://github.com/Wolfgangrush/Citation-Parser.git
+   cd Citation-Parser
    ```
 
 ### Option B: Download as ZIP
 
-1. Go to https://github.com/Wolfgangrush/Citation-Parcer
+1. Go to https://github.com/Wolfgangrush/Citation-Parser
 2. Click the green **"Code"** button
 3. Click **"Download ZIP"**
 4. Extract the ZIP file to your Desktop
 5. Open Terminal and navigate to the folder:
    ```
-   cd ~/Desktop/Citation-Parcer
+   cd ~/Desktop/Citation-Parser
    ```
 
 ---
 
 ## Part 3: Create Your Telegram Bot
 
-This is your private bot that receives PDFs. Only you (and anyone you give the bot link to) can use it.
+This is your private bot that receives PDFs. Set `ALLOWED_TELEGRAM_USER_IDS` in `.env` to your numeric Telegram user ID (you can check it via `@userinfobot` on Telegram) so the bot rejects messages from anyone else.
 
 1. Open Telegram on your phone
 2. Search for **@BotFather** (the official Telegram bot that creates other bots)
@@ -144,7 +144,7 @@ Ollama runs an AI model on your own machine. No API key needed, no cost, fully p
 
 ### Option B: Google Gemini (Cloud API, Very Accurate)
 
-Gemini is Google's AI. It's more accurate but sends your PDF text to Google's servers.
+Gemini is Google's AI. It sends up to `AI_MAX_CHARS` (350,000 characters) of unredacted PDF text — including real names, numbers, and figures — to Google's servers. Remove or mask client-identifying details before loading documents if confidentiality requires it.
 
 1. Go to https://aistudio.google.com/apikey
 2. Sign in with your Google account
@@ -158,7 +158,7 @@ Gemini is Google's AI. It's more accurate but sends your PDF text to Google's se
 
 1. In your Terminal, make sure you're in the Citation Parser folder:
    ```
-   cd ~/Desktop/Citation-Parcer
+   cd ~/Desktop/Citation-Parser
    ```
 2. Copy the example configuration:
    ```
@@ -175,7 +175,9 @@ Gemini is Google's AI. It's more accurate but sends your PDF text to Google's se
    After editing it should look like:
    ```
    TELEGRAM_BOT_TOKEN=<YOUR_TELEGRAM_BOT_TOKEN>
+   ALLOWED_TELEGRAM_USER_IDS=123456789
    ```
+   (Set `API_AUTH_TOKEN` as well if you want a custom dashboard/API password; otherwise one is generated automatically in `instance/.api_token` on first start.)
 
 5. **If using Ollama** (free, local), make sure these lines say:
    ```
@@ -197,7 +199,7 @@ Gemini is Google's AI. It's more accurate but sends your PDF text to Google's se
 
 1. In Terminal, run:
    ```
-   chmod +x setup.sh start run_all.sh run_backend.sh run_bot.sh
+   chmod +x setup.sh start run_backend.sh run_bot.sh run_all.sh phone_url.sh sccparser on off status install_sccparser.sh HEALTH_CHECK.sh
    ./setup.sh
    ```
    This installs all required packages. Wait for "Setup complete."
@@ -348,7 +350,7 @@ If you want Citation Parser to start automatically when your Mac turns on:
 3. Replace every `/path/to/sccparser` with the actual path to your folder.
    For example, if the folder is on your Desktop:
    ```
-   /Users/yourname/Desktop/Citation-Parcer
+   /Users/yourname/Desktop/Citation-Parser
    ```
    (Replace `yourname` with your Mac username. To find it, type `whoami` in Terminal.)
 4. Save the file
@@ -508,16 +510,19 @@ Your SQLite database (in the `instance/` folder) contains all your citations. Ba
 
 ## Privacy and Security
 
-- All citations are stored in a local SQLite database on your machine
-- PDFs are deleted after processing by default (configurable)
-- The dashboard runs on localhost -- only accessible from your machine unless you explicitly change `BACKEND_HOST`
-- If using Ollama: AI processing happens entirely on your machine
-- If using Gemini: PDF text is sent to Google's API for parsing (the extracted data is still stored locally)
-- No analytics, no telemetry, no data collection
+- **Local SQLite storage**: Extracted citation metadata and up to `100,000` characters of raw `pdf_text` are stored in an unencrypted local SQLite database (`instance/citations.db`) so full-text search works.
+- **PDF deletion**: Original PDF files are deleted after processing when `DELETE_PDF_AFTER_PROCESSING=true`, while the up to `100,000`-character `pdf_text` excerpt remains in SQLite.
+- **Dashboard access**: The dashboard binds to `127.0.0.1` by default (only accessible from your machine unless you explicitly change `BACKEND_HOST`) and requires the API auth token (`API_AUTH_TOKEN` in `.env` or `instance/.api_token`) to unlock.
+- **Telegram transport**: Forwarding PDFs to the Telegram bot transmits those files through Telegram's cloud servers. Always configure `ALLOWED_TELEGRAM_USER_IDS` so unauthorized Telegram users are blocked. To avoid Telegram, upload PDFs directly in the browser dashboard.
+- **AI processing**:
+  - **Ollama / local_http**: Processing happens on your machine.
+  - **Gemini / codex_cli**: Up to `350,000` characters of PDF text — including real names, numbers, and case figures — are sent to external AI servers. Remove or mask client identifiers before loading documents if confidentiality requires it.
+- **Google Docs export**: Only runs when you trigger an export (or enable `AUTO_EXPORT_GOOGLE_DOCS=true`), uploading citation summaries to your Google Docs account.
+- **No built-in telemetry**: The application itself sends no analytics or telemetry.
 
 ---
 
 ## Getting Help
 
-- Open an issue on GitHub: https://github.com/Wolfgangrush/Citation-Parcer/issues
+- Open an issue on GitHub: https://github.com/Wolfgangrush/Citation-Parser/issues
 - Include the error message and which step you're on

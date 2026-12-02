@@ -77,7 +77,7 @@
     }
     .controls {
       display: grid;
-      grid-template-columns: 2fr 1fr 1fr 1fr auto auto;
+      grid-template-columns: 2fr 1fr 1fr 1fr 1fr 1fr auto auto;
       gap: 10px;
     }
     input, select, textarea {
@@ -276,6 +276,21 @@
   </style>
 </head>
 <body>
+  {% if not authenticated %}
+  <main class="wrap" style="max-width:460px; margin-top:72px;">
+    <section class="panel">
+      <h1 style="font-size:24px; margin-bottom:8px;">Legal Citation Manager</h1>
+      <p class="muted" style="margin-top:0;">Enter your API auth token from <code>.env</code> or <code>instance/.api_token</code> to unlock the dashboard.</p>
+      {% if login_error %}
+      <p style="color:var(--danger); font-weight:700;">{{ login_error }}</p>
+      {% endif %}
+      <form method="post" action="/login" style="display:flex; flex-direction:column; gap:10px;">
+        <input type="password" name="token" placeholder="API auth token" required autofocus>
+        <button type="submit">Unlock Dashboard</button>
+      </form>
+    </section>
+  </main>
+  {% else %}
   <header>
     <div class="wrap topbar">
       <div>
@@ -298,6 +313,8 @@
       <div class="controls">
         <input id="searchInput" placeholder="Search name, case number, holding, ratio, PDF text">
         <input id="petitionTypeFilter" list="caseTypeOptions" placeholder="Case type">
+        <input id="courtFilter" placeholder="Court">
+        <input id="dispositionFilter" placeholder="Disposition">
         <input id="sectionFilter" placeholder="Section">
         <input id="yearFilter" placeholder="Year">
         <button onclick="applyFilters()">Search</button>
@@ -352,6 +369,7 @@
         {% for c in citations %}
         {% set brief = c.decision_brief or {} %}
         {% set first_ground = (brief.grounds or [c.ratio or c.holding or 'No grounds extracted.'])[0] %}
+        {% set provisions = brief.provisions or c.sections or [] %}
         <article class="card" data-id="{{ c.id }}">
           <span class="result">{{ brief.result or 'Needs review' }}</span>
           <h2>{{ c.citation_name }}</h2>
@@ -435,7 +453,7 @@
         <label>Court<input id="editCourt"></label>
         <label>Year<input id="editYear"></label>
         <label>Case type<input id="editPetitionType" list="caseTypeOptions"></label>
-        <label>Detected format<select id="editDetectedFormat"><option>generic</option><option>digilegal_scc</option><option>law_finder</option><option>high_court_order</option></select></label>
+        <label>Detected format<select id="editDetectedFormat"><option>generic</option><option>digilegal_scc</option><option>law_finder</option><option>high_court_order</option><option>supreme_court_order</option><option>scc_reporter</option><option>manupatra</option><option>indian_kanoon</option></select></label>
         <label>Case number<input id="editCaseNumber"></label>
         <label>Neutral citation<input id="editNeutralCitation"></label>
         <label>Judgment date<input id="editDateJudgment" placeholder="DD-MM-YYYY"></label>
@@ -575,8 +593,15 @@
     function closeOnBackdrop(event, id) {
       if (event.target.id === id) closeModal(id);
     }
+    const CSRF_TOKEN = {{ (csrf_token or '') | tojson }};
     async function fetchJson(url, options) {
-      const response = await fetch(url, options);
+      const opts = Object.assign({credentials: 'same-origin'}, options || {});
+      const headers = new Headers(opts.headers || {});
+      if (CSRF_TOKEN && !headers.has('X-CSRF-Token')) {
+        headers.set('X-CSRF-Token', CSRF_TOKEN);
+      }
+      opts.headers = headers;
+      const response = await fetch(url, opts);
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || 'Request failed');
       return data;
@@ -585,10 +610,14 @@
       const params = new URLSearchParams();
       const search = document.getElementById('searchInput').value.trim();
       const type = document.getElementById('petitionTypeFilter').value;
+      const court = document.getElementById('courtFilter').value.trim();
+      const disposition = document.getElementById('dispositionFilter').value.trim();
       const section = document.getElementById('sectionFilter').value.trim();
       const year = document.getElementById('yearFilter').value.trim();
       if (search) params.set('search', search);
       if (type) params.set('petition_type', type);
+      if (court) params.set('court', court);
+      if (disposition) params.set('disposition', disposition);
       if (section) params.set('section', section);
       if (year) params.set('year', year);
       const data = await fetchJson(`/api/citations?${params.toString()}`);
@@ -613,7 +642,7 @@
       }
     }
     function resetFilters() {
-      ['searchInput', 'sectionFilter', 'yearFilter'].forEach(id => document.getElementById(id).value = '');
+      ['searchInput', 'courtFilter', 'dispositionFilter', 'sectionFilter', 'yearFilter'].forEach(id => document.getElementById(id).value = '');
       document.getElementById('petitionTypeFilter').value = '';
       applyFilters();
     }
@@ -663,7 +692,7 @@
           ` : ''}
 
           <div class="muted" style="font-size: 12px;">
-            ${(c.judges || []).slice(0, 2).join(', ') || 'N/A'}
+            ${esc((c.judges || []).slice(0, 2).join(', ') || 'N/A')}
             ${c.case_number ? ` | ${esc(c.case_number)}` : ''}
           </div>
 
@@ -855,5 +884,6 @@
       if (event.key === 'Escape') closeProvision();
     });
   </script>
+  {% endif %}
 </body>
 </html>

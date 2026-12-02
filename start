@@ -36,8 +36,8 @@ from dotenv import load_dotenv
 import urllib.request
 import os
 load_dotenv(".env")
-backend_url = os.getenv("BACKEND_URL", "http://localhost:5050").rstrip("/")
-urllib.request.urlopen(f"{backend_url}/api/stats", timeout=1)
+backend_url = os.getenv("BACKEND_URL", "http://localhost:5757").rstrip("/")
+urllib.request.urlopen(f"{backend_url}/api/health", timeout=1)
 PY
 then
   echo "Backend already running."
@@ -61,8 +61,8 @@ from dotenv import load_dotenv
 import urllib.request
 import os
 load_dotenv(".env")
-backend_url = os.getenv("BACKEND_URL", "http://localhost:5050").rstrip("/")
-urllib.request.urlopen(f"{backend_url}/api/stats", timeout=1)
+backend_url = os.getenv("BACKEND_URL", "http://localhost:5757").rstrip("/")
+urllib.request.urlopen(f"{backend_url}/api/health", timeout=1)
 PY
   then
     BACKEND_READY=true

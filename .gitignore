@@ -12,3 +12,4 @@ google_token.json
 google_credentials.json
 com.sccparser.service.plist
 .DS_Store
+.pids/
