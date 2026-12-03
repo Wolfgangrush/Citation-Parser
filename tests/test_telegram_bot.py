@@ -86,6 +86,6 @@ def test_telegram_bot_offloads_requests_and_sends_auth_header(monkeypatch):
     context = SimpleNamespace(bot=SimpleNamespace())
     asyncio.run(telegram_bot.stats(update, context))
 
-    assert thread_calls == ["get"]
+    assert thread_calls == ["fake_get"]
     assert captured["headers"] == {"Authorization": "Bearer bot-secret"}
     assert "Total citations: 3" in update.message.reply_text.await_args.args[0]

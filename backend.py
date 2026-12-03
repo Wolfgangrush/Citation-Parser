@@ -2426,13 +2426,12 @@ def get_citations():
         raw_section = compact_lines(section)
         normalized_ref = normalize_section_ref(raw_section)
         act_key, section_no = provision_reference_from_text(raw_section)
-        section_filters = [
-            Citation.sections.like(f"%{raw_section}%"),
-            Citation.sections.like(f"%{normalized_ref}%"),
-        ]
+        needles = [raw_section, normalized_ref]
         if section_no and not act_key:
-            section_filters.append(Citation.sections.like(f"%§{section_no}%"))
-        query = query.filter(or_(*section_filters))
+            needles.append(f"§{section_no}")
+        # The JSON column stores "§" as the escape §, so search for both spellings.
+        needles += [needle.replace("§", "\\u00a7") for needle in needles if "§" in needle]
+        query = query.filter(or_(*[Citation.sections.like(f"%{needle}%") for needle in needles]))
     if search:
         term = f"%{search}%"
         query = query.filter(

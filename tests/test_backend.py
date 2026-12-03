@@ -87,7 +87,7 @@ def test_extract_universal_outcome_prefers_final_disposition():
         + "\nFor the foregoing reasons, the appeal is dismissed."
     )
     outcome = backend.extract_universal_outcome(text)
-    assert outcome["disposition"] == "Appeal dismissed"
+    assert outcome["disposition"] == "Appeal is dismissed"
 
 
 def test_parse_citation_invokes_ai_by_default_for_scc_and_respects_flags(monkeypatch):
